@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // rakugas-zukan/
 const SITE = 'https://futurefoundry19840305.github.io';
+const PR_URL = 'https://sharegoogleworkspace.advocate.impact.com/mzZNN91';  // Google Workspace の紹介リンク（PR）
 const BASE = SITE + '/rakugas-zukan/';
 const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -118,6 +119,7 @@ ${body}
   <div class="wrap">
     <a class="logo" href="${up}"><span class="logo-mark">${ic('gear')}</span>ラクガス図鑑</a>
     <span>コード例は見本です。ご利用は自己責任でお願いします。</span>
+    <span class="privacy">このサイトには、紹介料が支払われるリンク（「PR」と表示）を含みます。</span>
     <span class="privacy">サイトの改善のため、個人を特定しない形で、どのページが見られたかを記録しています。ブラウザの「トラッキング拒否」を有効にしている場合は記録しません。</span>
   </div>
 </footer>
@@ -176,6 +178,7 @@ for (const x of SPEC) {
         <section><h2>試し方</h2>
           <ol class="sp-steps">${HOWTO.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
           <p class="muted">うまく動かないときは、<a href="../../#cautions">使う前に知っておきたいこと</a>を確認してください。</p>
+          ${/GmailApp|MailApp/.test(x.code) ? `<p class="pr-line"><span class="pr-tag">PR</span>無料のGoogleアカウントでは、1日に送れるメールの宛先は100件までです。仕事で多く送るなら、上限が1,500件の <a href="${PR_URL}" target="_blank" rel="sponsored noopener" data-pr="workspace-spec">Google Workspace</a> も選べます（このリンクからのお申し込みで、運営者に紹介料が支払われます）。</p>` : ''}
         </section>
         <aside class="sp-cta">
           <p><b>自分の業務に合わせて作ってほしい場合は</b>、この標本をもとに作成を依頼できます。料金は内容を伺ってからお見積りします。</p>

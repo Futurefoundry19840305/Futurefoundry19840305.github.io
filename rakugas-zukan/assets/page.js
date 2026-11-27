@@ -70,6 +70,8 @@
 
   // 依頼フォームを開いた記録は、移動先の図鑑のトップで「個別ページから」として残す
 
+  document.addEventListener('click', (e) => { const pr = e.target.closest('a[data-pr]'); if (pr) { ev('pr_click', pr.dataset.pr); flush(); } });
+
   /* 横にスクロールする表：キーボードでも動かせるようにする */
   document.querySelectorAll('.tbl').forEach((el) => {
     el.tabIndex = 0; el.setAttribute('role', 'region');

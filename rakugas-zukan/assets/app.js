@@ -364,6 +364,7 @@
     setTimeout(() => $('f-name').focus(), 30);
   }
   document.addEventListener('click', (e) => {
+    const pr = e.target.closest('a[data-pr]'); if (pr) { T.ev('pr_click', pr.dataset.pr); T.flush && T.flush(); }
     const pk = e.target.closest('[data-pick-ref]');
     if (pk) { const f = $('f-ref'); f.value = f.value.trim() ? f.value.trim() + '、' + pk.dataset.pickRef : pk.dataset.pickRef; f.focus(); return; }
     const o = e.target.closest('[data-open-req]'); if (o) return openReq(null, o);

@@ -32,7 +32,7 @@ const TOPICS_DOC_ID = '1DeaOWncaTYEvBv7VfKNAX-Ui5LszjHD0BypQefftIvE';
 // アクセスログ（サイトから届く匿名の記録）
 const LOG_SHEET = 'アクセスログ';
 const LOG_HEADERS = ['日時', '訪問者ID', 'セッションID', 'イベント', '対象', '値', 'ページ', '端末', '画面幅'];
-const EVENTS = ['pageview', 'scroll', 'leave', 'filter', 'search', 'sort', 'spec_open', 'copy_code', 'scene', 'price_view', 'req_open', 'req_submit', 'fav'];
+const EVENTS = ['pageview', 'scroll', 'leave', 'filter', 'search', 'sort', 'spec_open', 'copy_code', 'scene', 'price_view', 'req_open', 'req_submit', 'fav', 'pr_click'];
 
 /** 最初に1回だけ実行：表の見た目を整え、テストメールを送る */
 function setup() {
@@ -437,7 +437,7 @@ function query_(from, to, unit) {
       avgStay: stayVals.length ? Math.round(stayVals.reduce((a, b) => a + b, 0) / stayVals.length) : 0,
       reqOpen: sessWith('req_open').size,
       funnel: [['サイトを訪れた', pvSessions.size], ['標本を開いた', sessWith('spec_open').size], ['依頼フォームを開いた', sessWith('req_open').size], ['依頼を送った', sessWith('req_submit', (x) => x.v === '1').size]],
-      specimens: top('spec_open', 10), favs: favTop(10), searches: top('search', 10), noHit: top('search', 10, (x) => x.v === '0'),
+      specimens: top('spec_open', 10), favs: favTop(10), prClicks: top('pr_click', 5), searches: top('search', 10), noHit: top('search', 10, (x) => x.v === '0'),
       scenes: top('scene', 6), reqFrom: top('req_open', 8), refs: top('pageview', 8), filters: top('filter', 10),
       devices: Object.keys(devices).map((k) => [k, devices[k]]).sort((a, b) => b[1] - a[1]),
       scroll: [25, 50, 75, 100].map((m) => [m + '%', Object.keys(scr).filter((k) => scr[k] >= m).length]),

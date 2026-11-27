@@ -648,3 +648,13 @@ h1,h2,h3,.label h3,.fx-pick h3,.fx-pick h3{word-break:auto-phrase}
 @media (max-width:560px){.vguide{left:12px;right:12px;bottom:12px;width:auto}}
 @media (pointer:coarse){.vguide-bar .close{width:44px;height:44px}}
 @media (prefers-reduced-motion:reduce){.vguide{transition:none}}
+
+/* ---------- PR（紹介リンク） ---------- */
+.pr-box{margin-top:24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:18px 20px;border:1.5px dashed var(--rule);border-radius:6px;background:var(--sheet);max-width:860px}
+.pr-box p{margin:0 0 8px;font-size:var(--t-sm)}
+.pr-box p:last-child{margin:0}
+.pr-h{font-weight:700;font-size:16px!important}
+.pr-tag{display:inline-block;font-size:11px;font-weight:700;line-height:1;padding:4px 6px;border:1.5px solid var(--ink-2);border-radius:3px;color:var(--ink-2);height:fit-content;margin-right:6px}
+.pr-note{font-size:12px!important;color:var(--ink-2)}
+.pr-line{font-size:13px;color:var(--ink-2)}
+@media (max-width:560px){.pr-box{grid-template-columns:1fr;gap:6px;padding:16px}}
