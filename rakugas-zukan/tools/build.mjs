@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // rakugas-zukan/
@@ -130,6 +131,45 @@ ${body}
 const crumbLd = (crumbs) => ({ '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], ...(c[2] ? { item: c[2] } : {}) })) });
 const write = (rel, html) => { const f = path.join(ROOT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 
+// 作者・運営者（構造化データ用）
+const PUBLISHER = { '@type': 'Organization', name: 'ラクガス図鑑', url: BASE, logo: { '@type': 'ImageObject', url: BASE + 'assets/ogp.png' } };
+
+// 公開日：そのページのファイルが最初に git に入った日（まだ入っていなければ今日）
+const gitAdded = (rel) => {
+  try {
+    const out = execFileSync('git', ['log', '--diff-filter=A', '--format=%cs', '--', path.join(ROOT, rel)], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    return out[out.length - 1] || TODAY;
+  } catch { return TODAY; }
+};
+// 更新日：中身（日付を除く）が前回と同じなら前回の更新日を引き継ぎ、変わったときだけ今日にする
+const DATE_PH = '@@DATE_MODIFIED@@';
+const stamp = (rel, html) => {
+  const f = path.join(ROOT, rel);
+  let prev = '';
+  try { prev = fs.readFileSync(f, 'utf8'); } catch {}
+  const old = (prev.match(/"dateModified":"(\d{4}-\d{2}-\d{2})"/) || [])[1];
+  const same = old && prev.replace(/"dateModified":"\d{4}-\d{2}-\d{2}"/, `"dateModified":"${DATE_PH}"`).replace(/<time class="upd" datetime="\d{4}-\d{2}-\d{2}">\d{4}-\d{2}-\d{2}<\/time>/, `<time class="upd" datetime="${DATE_PH}">${DATE_PH}</time>`) === html;
+  const d = same ? old : TODAY;
+  return { html: html.replaceAll(DATE_PH, d), date: d };
+};
+
+// 標本ごとの「よくある質問」（data.js の内容だけから作る。架空の情報は入れない）
+function faq(x, f) {
+  const svc = f.services.join('・');
+  const edits = (cnote(x.code).match(/見本のコードです。(.*?)を自分のものに書き換え/) || [])[1];
+  const lvA = x.lv === 1
+    ? `難しさは「かんたん」です。コード例をApps Scriptに貼り付け、${edits ? edits + 'を自分のものに' : 'シート名などを自分の環境に合わせて'}書き換えれば試せます。`
+    : x.lv === 2
+      ? `難しさは「ふつう」です。コード例を貼り付けたうえで、${edits ? edits : 'シート名や列の位置など'}を自分の環境に合わせて書き換える必要があります。`
+      : `難しさは「ちょい難」です。${edits ? edits + 'の書き換えに加えて、' : ''}動かす前の設定や、うまく動かないときの確認が必要になることがあります。テスト用のデータで試してから使ってください。`;
+  return [
+    [`GAS（Google Apps Script）で「${x.t}」はできますか？`, `できます。${x.d}使うのは${svc}で、動くきっかけは「${f.trigger}」です。このページのコード例をApps Scriptに貼り付けて試せます。`],
+    [`どのくらいの時間を減らせますか？`, `いまの手作業（${x.save.how}）が1回${fmtMan(x.save.man)}、頻度が${x.save.perT}の場合、年間で${fmtSave(x)}の削減がめやすです。1回の手作業時間と回数から計算した値です。`],
+    [`プログラミングが初めてでも使えますか？`, lvA],
+    [`自分の業務に合わせて作ってもらえますか？`, `できます。この標本（${x.no}）をもとに、ラクガス図鑑で作成を依頼できます。料金は内容を伺ってからお見積りします。`],
+  ];
+}
+
 /* ---------- 標本のページ ---------- */
 const HOWTO = ['Googleスプレッドシートを開く', 'メニューの「拡張機能」→「Apps Script」を選ぶ', 'コードを貼り付けて保存する（Ctrl＋S）', '「実行」を押す（初回だけ許可の確認が出ます）', '自動で動かすなら、左の時計マーク「トリガー」で時間を設定する'];
 const urls = [{ loc: BASE, lastmod: TODAY }];
@@ -145,12 +185,16 @@ for (const x of SPEC) {
   const crumbs = [['ラクガス図鑑', '../../', BASE], [x.s, `../../#zukan`], [x.no, '', url]];
   const ref = `${x.no} ${x.t}`;
   const reqHref = `../../?ref=${encodeURIComponent(ref)}#request`;
+  const rel = `no/${x.id}/index.html`;
+  const pub = gitAdded(rel);
+  const qa = faq(x, f);
   const body = `
     <article class="sheetpage" style="--hc:var(${hc})">
       <header class="sp-head">
         <p class="label-top"><span class="label-no">${x.no}${x.adv ? '<span class="adv-tag">応用</span>' : ''}</span><span class="label-hab">${ic(hi)}${esc(x.s)}</span></p>
         <h1>${esc(x.t)}</h1>
         <p class="sp-lead">${esc(x.d)}</p>
+        <p class="muted">公開：<time datetime="${pub}">${pub}</time>・更新：<time class="upd" datetime="${DATE_PH}">${DATE_PH}</time></p>
         <dl class="sp-facts">
           <div><dt>年間の時間削減</dt><dd><b>${fmtSave(x)}</b></dd></div>
           <div><dt>難しさ</dt><dd>${lvDots(x.lv)} ${LV[x.lv]}</dd></div>
@@ -180,6 +224,9 @@ for (const x of SPEC) {
           <p class="muted">うまく動かないときは、<a href="../../#cautions">使う前に知っておきたいこと</a>を確認してください。</p>
           ${/GmailApp|MailApp/.test(x.code) ? `<p class="pr-line"><span class="pr-tag">PR</span>無料のGoogleアカウントでは、1日に送れるメールの宛先は100件までです。仕事で多く送るなら、上限が1,500件の <a href="${PR_URL}" target="_blank" rel="sponsored noopener" data-pr="workspace-spec">Google Workspace</a> も選べます（このリンクからのお申し込みで、運営者に紹介料が支払われます）。</p>` : ''}
         </section>
+        <section class="sp-faq"><h2>よくある質問</h2>
+          ${qa.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n          ')}
+        </section>
         <aside class="sp-cta">
           <p><b>自分の業務に合わせて作ってほしい場合は</b>、この標本をもとに作成を依頼できます。料金は内容を伺ってからお見積りします。</p>
           <a class="btn primary" href="${reqHref}" data-req-link data-ref="${esc(ref)}">${ic('send')}これに近いものを依頼する</a>
@@ -195,11 +242,14 @@ for (const x of SPEC) {
     { '@type': 'TechArticle', headline: x.t, description: desc, inLanguage: 'ja', url, mainEntityOfPage: url, image: BASE + 'assets/ogp.png',
       about: { '@type': 'SoftwareApplication', name: 'Google Apps Script', applicationCategory: 'DeveloperApplication' },
       proficiencyLevel: x.lv >= 3 ? 'Expert' : 'Beginner', isPartOf: { '@type': 'WebSite', name: 'ラクガス図鑑', url: BASE },
-      hasPart: { '@type': 'SoftwareSourceCode', programmingLanguage: 'Google Apps Script', text: x.code } },
+      hasPart: { '@type': 'SoftwareSourceCode', programmingLanguage: 'Google Apps Script', text: x.code },
+      datePublished: pub, dateModified: DATE_PH, author: PUBLISHER, publisher: PUBLISHER },
+    { '@type': 'FAQPage', mainEntity: qa.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     crumbLd(crumbs),
   ] };
-  write(`no/${x.id}/index.html`, page({ up: '../../', url, title, desc, ogTitle: `${x.no} ${x.t}｜ラクガス図鑑`, jsonld, crumbs, body }));
-  urls.push({ loc: url, lastmod: TODAY });
+  const st = stamp(rel, page({ up: '../../', url, title, desc, ogTitle: `${x.no} ${x.t}｜ラクガス図鑑`, jsonld, crumbs, body }));
+  write(rel, st.html);
+  urls.push({ loc: url, lastmod: st.date });
 }
 
 /* ---------- 付録（業界別）のページ ---------- */
