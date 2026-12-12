@@ -128,7 +128,8 @@ ${body}
 </html>
 `;
 }
-const crumbLd = (crumbs) => ({ '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], ...(c[2] ? { item: c[2] } : {}) })) });
+// 構造化データのパンくずは、URLのある段だけにする（Googleは各段に item が必要。画面のパンくずはそのまま）
+const crumbLd = (crumbs) => ({ '@type': 'BreadcrumbList', itemListElement: crumbs.filter((c) => c[2]).map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c[0], item: c[2] })) });
 const write = (rel, html) => { const f = path.join(ROOT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html); };
 
 // 作者・運営者（構造化データ用）
