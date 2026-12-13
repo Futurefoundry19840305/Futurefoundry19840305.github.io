@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>住所の周辺環境レポートを作る【GASのコード例つき】｜ラクガス図鑑 No.057</title>
+<meta name="description" content="丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。物件の資料づくりや、引っ越し先の候補を比べるときに。数字の出どころと日付が残るので、あとから確かめ直せます。 Google Apps Script（GAS）のコード例と流れ図、年間の時間削減のめやす（約16時間）を紹介します。">
+<link rel="canonical" href="https://futurefoundry19840305.github.io/rakugas-zukan/no/057/">
+<meta property="og:title" content="No.057 住所の周辺環境レポートを作る｜ラクガス図鑑">
+<meta property="og:description" content="丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。物件の資料づくりや、引っ越し先の候補を比べるときに。数字の出どころと日付が残るので、あとから確かめ直せます。 Google Apps Script（GAS）のコード例と流れ図、年間の時間削減のめやす（約16時間）を紹介します。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://futurefoundry19840305.github.io/rakugas-zukan/no/057/">
+<meta property="og:site_name" content="ラクガス図鑑">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:image" content="https://futurefoundry19840305.github.io/rakugas-zukan/assets/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a2747" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11191d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2317784a'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preload" href="../../assets/fonts/dela-gothic-one-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"住所の周辺環境レポートを作る","description":"丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。物件の資料づくりや、引っ越し先の候補を比べるときに。数字の出どころと日付が残るので、あとから確かめ直せます。 Google Apps Script（GAS）のコード例と流れ図、年間の時間削減のめやす（約16時間）を紹介します。","inLanguage":"ja","url":"https://futurefoundry19840305.github.io/rakugas-zukan/no/057/","mainEntityOfPage":"https://futurefoundry19840305.github.io/rakugas-zukan/no/057/","image":"https://futurefoundry19840305.github.io/rakugas-zukan/assets/ogp.png","about":{"@type":"SoftwareApplication","name":"Google Apps Script","applicationCategory":"DeveloperApplication"},"proficiencyLevel":"Expert","isPartOf":{"@type":"WebSite","name":"ラクガス図鑑","url":"https://futurefoundry19840305.github.io/rakugas-zukan/"},"hasPart":{"@type":"SoftwareSourceCode","programmingLanguage":"Google Apps Script","text":"// 丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートに書く\n// 駅やスーパーまでの距離は、地図の徒歩ルートで確かめて書き足す（地図サイトから自動で取り込まない）\nfunction areaReport() {\n  const address = '東京都新宿区西新宿一丁目';                 // 番地より細かい住所は入れない\n  const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');\n  const get = (url) => JSON.parse(UrlFetchApp.fetch(url).getContentText());\n  const hit = get('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(address))[0];\n  if (!hit) throw new Error('住所が見つかりません：' + address);\n  const [lon, lat] = hit.geometry.coordinates;               // 丁目の代表点\n  const elev = get(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lon}&lat=${lat}&outtype=JSON`).elevation;\n  const p = get(`https://www.j-shis.bosai.go.jp/map/api/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson?position=${lon},${lat}&epsg=4326&attr=T30_I55_PS`)\n    .features[0].properties.T30_I55_PS;                        // 30年以内に震度6弱以上の確率（0〜1）\n  const ss = SpreadsheetApp.getActive();\n  const sh = ss.getSheetByName('周辺環境') || ss.insertSheet('周辺環境');\n  sh.clear();\n  sh.getRange(1, 1, 5, 4).setValues([\n    ['項目', '値', '出典', '取得日'],\n    ['調べた位置（代表点）', `${hit.properties.title}（緯度${lat}・経度${lon}）`, '国土地理院 住所検索', today],\n    ['標高', isNaN(elev) ? '未確認（データなし）' : elev + 'm', '国土地理院 標高API', today],\n    ['30年以内に震度6弱以上の確率', Math.round(Number(p) * 100) + '%', 'J-SHIS（防災科研）2024年版', today],\n    ['駅・スーパー・病院までの徒歩', '地図の徒歩ルートで確かめて記入', '', ''],\n  ]);\n}"},"datePublished":"2026-12-13","dateModified":"2026-12-13","author":{"@type":"Organization","name":"ラクガス図鑑","url":"https://futurefoundry19840305.github.io/rakugas-zukan/","logo":{"@type":"ImageObject","url":"https://futurefoundry19840305.github.io/rakugas-zukan/assets/ogp.png"}},"publisher":{"@type":"Organization","name":"ラクガス図鑑","url":"https://futurefoundry19840305.github.io/rakugas-zukan/","logo":{"@type":"ImageObject","url":"https://futurefoundry19840305.github.io/rakugas-zukan/assets/ogp.png"}}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"GAS（Google Apps Script）で「住所の周辺環境レポートを作る」はできますか？","acceptedAnswer":{"@type":"Answer","text":"できます。丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。使うのは外部サイト・シートで、動くきっかけは「実行ボタン」です。このページのコード例をApps Scriptに貼り付けて試せます。"}},{"@type":"Question","name":"どのくらいの時間を減らせますか？","acceptedAnswer":{"@type":"Answer","text":"いまの手作業（地図や公的サイトを開いて数字を写し、出典と日付を書き添える）が1回約20分、頻度が月4件の場合、年間で約16時間の削減がめやすです。1回の手作業時間と回数から計算した値です。"}},{"@type":"Question","name":"プログラミングが初めてでも使えますか？","acceptedAnswer":{"@type":"Answer","text":"難しさは「ちょい難」です。動かす前の設定や、うまく動かないときの確認が必要になることがあります。テスト用のデータで試してから使ってください。"}},{"@type":"Question","name":"自分の業務に合わせて作ってもらえますか？","acceptedAnswer":{"@type":"Answer","text":"できます。この標本（No.057）をもとに、ラクガス図鑑で作成を依頼できます。料金は内容を伺ってからお見積りします。"}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ラクガス図鑑","item":"https://futurefoundry19840305.github.io/rakugas-zukan/"},{"@type":"ListItem","position":2,"name":"No.057","item":"https://futurefoundry19840305.github.io/rakugas-zukan/no/057/"}]}]}</script>
+<script src="../../assets/config.js" defer></script>
+<script src="../../assets/page.js" defer></script>
+</head>
+<body class="sub ">
+<a class="skip" href="#main">本文へスキップ</a>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="../../"><span class="logo-mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>ラクガス図鑑</a>
+    <nav class="nav" aria-label="サイト内の移動">
+      <a class="nav-link" href="../../#zukan">標本の一覧</a>
+      <a class="nav-link" href="../../#price">料金</a>
+      <a class="nav-link" href="../../#guide">はじめ方</a>
+      <a class="btn primary small" href="../../#request" data-req-link>作成を依頼する</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="現在の場所"><ol><li><a href="../../">ラクガス図鑑</a></li><li><a href="../../#zukan">外部連携</a></li><li aria-current="page">No.057</li></ol></nav>
+
+    <article class="sheetpage" style="--hc:var(--h-ext)">
+      <header class="sp-head">
+        <p class="label-top"><span class="label-no">No.057<span class="adv-tag">応用</span></span><span class="label-hab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg>外部連携</span></p>
+        <h1>住所の周辺環境レポートを作る</h1>
+        <p class="sp-lead">丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。</p>
+        <p class="muted">公開：<time datetime="2026-12-13">2026-12-13</time>・更新：<time class="upd" datetime="2026-12-13">2026-12-13</time></p>
+        <dl class="sp-facts">
+          <div><dt>年間の時間削減</dt><dd><b>約16時間</b></dd></div>
+          <div><dt>難しさ</dt><dd><span class="lv" role="img" aria-label="難しさ：ちょい難"><i class="on"></i><i class="on"></i><i class="on"></i></span> ちょい難</dd></div>
+          <div><dt>動くきっかけ</dt><dd>実行ボタン</dd></div>
+        </dl>
+        <p class="sp-fav"><button class="btn small fav-btn" type="button" data-fav="57" data-fav-name="No.057 住所の周辺環境レポートを作る" aria-pressed="false" hidden><svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.5 3.7 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span class="fav-t">お気に入りに追加</span></button></p>
+      </header>
+      <div class="sp-body">
+        <div class="flow" role="img" aria-label="流れ：実行ボタン、GAS、外部サイト・シート"><span class="node"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="6"/><path d="m10.5 9.5 4 2.5-4 2.5z"/></svg>実行ボタン</span><span class="arr" aria-hidden="true">▸</span><span class="node g"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>GAS</span><span class="arr" aria-hidden="true">▸</span><span class="node"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg>外部サイト</span><span class="arr" aria-hidden="true">▸</span><span class="node"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></svg>シート</span></div>
+        <section><h2>こんな時に便利</h2><p>物件の資料づくりや、引っ越し先の候補を比べるときに。数字の出どころと日付が残るので、あとから確かめ直せます。</p></section>
+        <section><h2>応用のポイント</h2><ul class="tips"><li>番地より細かい住所は外部のサイトに送らず、丁目の代表点で調べます。正確な位置は地図で確かめてください。</li><li>駅やスーパーまでの距離は、地図の徒歩ルートで確かめて書き足します（道のり80mを徒歩1分、端数は切り上げ）。地図サイトから自動で取り込むと、利用規約に反することがあります。</li><li>数字には必ず出典と取得日を添え、「安全」などの言い切りは書きません。データがない場所は「未確認」と書きます。</li></ul></section>
+        <section><h2>時間削減のめやす</h2>
+          <div class="saving">
+            <div class="saving-row"><span class="saving-k">いまの手作業</span><span>地図や公的サイトを開いて数字を写し、出典と日付を書き添える</span></div>
+            <div class="saving-row"><span class="saving-k">1回あたり</span><span>約20分 × 月4件</span></div>
+            <div class="saving-row"><span class="saving-k">GASなら</span><span>ほぼ自動（数秒〜1分）</span></div>
+            <div class="saving-total"><span>年間</span><b>約16時間</b><span>の削減</span></div>
+            <p class="saving-note">1回の手作業時間と回数から計算した、めやすです。</p>
+          </div>
+        </section>
+        <section><h2>コード例</h2>
+          <div class="code-wrap"><pre translate="no" tabindex="0" aria-label="コード例"><code>// 丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートに書く
+// 駅やスーパーまでの距離は、地図の徒歩ルートで確かめて書き足す（地図サイトから自動で取り込まない）
+function areaReport() {
+  const address = &#39;東京都新宿区西新宿一丁目&#39;;                 // 番地より細かい住所は入れない
+  const today = Utilities.formatDate(new Date(), &#39;Asia/Tokyo&#39;, &#39;yyyy-MM-dd&#39;);
+  const get = (url) =&gt; JSON.parse(UrlFetchApp.fetch(url).getContentText());
+  const hit = get(&#39;https://msearch.gsi.go.jp/address-search/AddressSearch?q=&#39; + encodeURIComponent(address))[0];
+  if (!hit) throw new Error(&#39;住所が見つかりません：&#39; + address);
+  const [lon, lat] = hit.geometry.coordinates;               // 丁目の代表点
+  const elev = get(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lon}&amp;lat=${lat}&amp;outtype=JSON`).elevation;
+  const p = get(`https://www.j-shis.bosai.go.jp/map/api/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson?position=${lon},${lat}&amp;epsg=4326&amp;attr=T30_I55_PS`)
+    .features[0].properties.T30_I55_PS;                        // 30年以内に震度6弱以上の確率（0〜1）
+  const ss = SpreadsheetApp.getActive();
+  const sh = ss.getSheetByName(&#39;周辺環境&#39;) || ss.insertSheet(&#39;周辺環境&#39;);
+  sh.clear();
+  sh.getRange(1, 1, 5, 4).setValues([
+    [&#39;項目&#39;, &#39;値&#39;, &#39;出典&#39;, &#39;取得日&#39;],
+    [&#39;調べた位置（代表点）&#39;, `${hit.properties.title}（緯度${lat}・経度${lon}）`, &#39;国土地理院 住所検索&#39;, today],
+    [&#39;標高&#39;, isNaN(elev) ? &#39;未確認（データなし）&#39; : elev + &#39;m&#39;, &#39;国土地理院 標高API&#39;, today],
+    [&#39;30年以内に震度6弱以上の確率&#39;, Math.round(Number(p) * 100) + &#39;%&#39;, &#39;J-SHIS（防災科研）2024年版&#39;, today],
+    [&#39;駅・スーパー・病院までの徒歩&#39;, &#39;地図の徒歩ルートで確かめて記入&#39;, &#39;&#39;, &#39;&#39;],
+  ]);
+}</code></pre><button class="copy" type="button" data-copy-code hidden>コピー</button></div>
+          <p class="cnote">見本のコードです。自分の環境に合わせて書き換え、テスト用のデータで試してから使ってください。</p>
+        </section>
+        <section><h2>出力の見本</h2><p>新宿区西新宿一丁目で試した結果です（取得日 2026-12-13）。上の3行がGASの出力、下の行は地図の徒歩ルートで確かめて書き足した例です。</p><div class="tbl" tabindex="0" role="region" aria-label="出力の見本"><table><thead><tr><th scope="col">項目</th><th scope="col">値</th><th scope="col">出典</th></tr></thead><tbody><tr><th scope="row">調べた位置（代表点）</th><td>新宿区西新宿一丁目</td><td>国土地理院 住所検索</td></tr><tr><th scope="row">標高</th><td>40.2m</td><td>国土地理院 標高API</td></tr><tr><th scope="row">30年以内に震度6弱以上の確率</th><td>42%</td><td>J-SHIS 2024年版</td></tr><tr><th scope="row">新宿駅</th><td>徒歩3分（道のり220m）</td><td>Google マップの徒歩ルート</td></tr><tr><th scope="row">都庁前駅（都営大江戸線）</th><td>徒歩7分（道のり500m）</td><td>Google マップの徒歩ルート</td></tr><tr><th scope="row">最寄りのスーパー</th><td>徒歩5分（道のり400m）</td><td>Google マップの徒歩ルート</td></tr><tr><th scope="row">最寄りの病院</th><td>徒歩9分（道のり700m）</td><td>Google マップの徒歩ルート</td></tr><tr><th scope="row">診療所（約1km圏）</th><td>10件以上</td><td>Google マップの検索結果</td></tr><tr><th scope="row">学区の小学校（区立西新宿小）</th><td>徒歩15分（道のり1.2km）</td><td>新宿区の学区域一覧・Google マップ</td></tr><tr><th scope="row">学区の中学校（区立西新宿中）</th><td>徒歩12分（道のり900m）</td><td>新宿区の学区域一覧・Google マップ</td></tr></tbody></table></div><p class="muted">徒歩の分数は、道のり80mを1分として端数を切り上げています。施設の数や距離は調べた日のもので、変わることがあります。</p></section>
+        <section><h2>試し方</h2>
+          <ol class="sp-steps"><li>Googleスプレッドシートを開く</li><li>メニューの「拡張機能」→「Apps Script」を選ぶ</li><li>コードを貼り付けて保存する（Ctrl＋S）</li><li>「実行」を押す（初回だけ許可の確認が出ます）</li><li>自動で動かすなら、左の時計マーク「トリガー」で時間を設定する</li></ol>
+          <p class="muted">うまく動かないときは、<a href="../../#cautions">使う前に知っておきたいこと</a>を確認してください。</p>
+          
+        </section>
+        <section class="sp-faq"><h2>よくある質問</h2>
+          <h3>GAS（Google Apps Script）で「住所の周辺環境レポートを作る」はできますか？</h3><p>できます。丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。使うのは外部サイト・シートで、動くきっかけは「実行ボタン」です。このページのコード例をApps Scriptに貼り付けて試せます。</p>
+          <h3>どのくらいの時間を減らせますか？</h3><p>いまの手作業（地図や公的サイトを開いて数字を写し、出典と日付を書き添える）が1回約20分、頻度が月4件の場合、年間で約16時間の削減がめやすです。1回の手作業時間と回数から計算した値です。</p>
+          <h3>プログラミングが初めてでも使えますか？</h3><p>難しさは「ちょい難」です。動かす前の設定や、うまく動かないときの確認が必要になることがあります。テスト用のデータで試してから使ってください。</p>
+          <h3>自分の業務に合わせて作ってもらえますか？</h3><p>できます。この標本（No.057）をもとに、ラクガス図鑑で作成を依頼できます。料金は内容を伺ってからお見積りします。</p>
+        </section>
+        <aside class="sp-cta">
+          <p><b>自分の業務に合わせて作ってほしい場合は</b>、この標本をもとに作成を依頼できます。料金は内容を伺ってからお見積りします。</p>
+          <a class="btn primary" href="../../?ref=No.057%20%E4%BD%8F%E6%89%80%E3%81%AE%E5%91%A8%E8%BE%BA%E7%92%B0%E5%A2%83%E3%83%AC%E3%83%9D%E3%83%BC%E3%83%88%E3%82%92%E4%BD%9C%E3%82%8B#request" data-req-link data-ref="No.057 住所の周辺環境レポートを作る"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7 3 3 7.5z"/><path d="m10 13.5 4.5-4.5"/></svg>これに近いものを依頼する</a>
+        </aside>
+      </div>
+    </article>
+    <nav class="sp-more" aria-label="ほかの標本">
+      <h2>外部連携のほかの標本</h2><ul class="sp-near"><li><a href="../018/"><span class="label-no">No.018</span>Slack / Chatに通知</a></li><li><a href="../019/"><span class="label-no">No.019</span>天気や為替などの情報を取得</a></li><li><a href="../020/"><span class="label-no">No.020</span>翻訳を自動で行う</a></li><li><a href="../041/"><span class="label-no">No.041</span>LINEに通知を送る</a></li></ul>
+      <p class="sp-pn"><a href="../056/" rel="prev"><span>前の標本</span>No.056 大量のデータを分けて処理する</a></p>
+      <p><a class="btn" href="../../#zukan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>57種の標本の一覧へ</a></p>
+    </nav>
+  </div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <a class="logo" href="../../"><span class="logo-mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>ラクガス図鑑</a>
+    <span>コード例は見本です。ご利用は自己責任でお願いします。</span>
+    <span class="privacy">このサイトには、紹介料が支払われるリンク（「PR」と表示）を含みます。</span>
+    <span class="privacy">サイトの改善のため、個人を特定しない形で、どのページが見られたかを記録しています。ブラウザの「トラッキング拒否」を有効にしている場合は記録しません。</span>
+  </div>
+</footer>
+</body>
+</html>

@@ -219,7 +219,8 @@ for (const x of SPEC) {
         <section><h2>コード例</h2>
           <div class="code-wrap"><pre translate="no" tabindex="0" aria-label="コード例"><code>${esc(x.code)}</code></pre><button class="copy" type="button" data-copy-code hidden>コピー</button></div>
           <p class="cnote">${esc(cnote(x.code))}</p>
-        </section>
+        </section>${x.sample ? `
+        <section><h2>出力の見本</h2><p>${esc(x.sample.caption)}</p><div class="tbl" tabindex="0" role="region" aria-label="出力の見本"><table><thead><tr>${x.sample.head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.sample.rows.map((r) => `<tr>${r.map((v, j) => j ? `<td>${esc(v)}</td>` : `<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted">${esc(x.sample.note)}</p></section>` : ''}
         <section><h2>試し方</h2>
           <ol class="sp-steps">${HOWTO.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
           <p class="muted">うまく動かないときは、<a href="../../#cautions">使う前に知っておきたいこと</a>を確認してください。</p>
@@ -237,7 +238,7 @@ for (const x of SPEC) {
     <nav class="sp-more" aria-label="ほかの標本">
       ${near.length ? `<h2>${esc(x.s)}のほかの標本</h2><ul class="sp-near">${near.map((y) => `<li><a href="../${y.id}/"><span class="label-no">${y.no}</span>${esc(y.t)}</a></li>`).join('')}</ul>` : ''}
       <p class="sp-pn">${prev ? `<a href="../${prev.id}/" rel="prev"><span>前の標本</span>${prev.no} ${esc(prev.t)}</a>` : '<span></span>'}${next ? `<a href="../${next.id}/" rel="next"><span>次の標本</span>${next.no} ${esc(next.t)}</a>` : ''}</p>
-      <p><a class="btn" href="../../#zukan">${ic('gear')}56種の標本の一覧へ</a></p>
+      <p><a class="btn" href="../../#zukan">${ic('gear')}${SPEC.length}種の標本の一覧へ</a></p>
     </nav>`;
   const jsonld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'TechArticle', headline: x.t, description: desc, inLanguage: 'ja', url, mainEntityOfPage: url, image: BASE + 'assets/ogp.png',

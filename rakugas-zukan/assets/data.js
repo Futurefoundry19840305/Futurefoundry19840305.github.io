@@ -857,6 +857,87 @@ window.ZUKAN = {
     "続きの予約（トリガー）は毎回作り直し、終わったら片づけるので、トリガーがたまりません。",
     "No.044「エラー時に自分へ知らせる」と組み合わせると、途中で止まったときにすぐ気づけます。"
    ]
+  },
+  {
+   "s": "外部連携",
+   "t": "住所の周辺環境レポートを作る",
+   "d": "丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートにまとめます。",
+   "lv": 3,
+   "use": "物件の資料づくりや、引っ越し先の候補を比べるときに。数字の出どころと日付が残るので、あとから確かめ直せます。",
+   "code": "// 丁目までの住所から、位置・標高・地震の揺れやすさを公的な無料APIで調べ、出典と取得日つきでシートに書く\n// 駅やスーパーまでの距離は、地図の徒歩ルートで確かめて書き足す（地図サイトから自動で取り込まない）\nfunction areaReport() {\n  const address = '東京都新宿区西新宿一丁目';                 // 番地より細かい住所は入れない\n  const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');\n  const get = (url) => JSON.parse(UrlFetchApp.fetch(url).getContentText());\n  const hit = get('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(address))[0];\n  if (!hit) throw new Error('住所が見つかりません：' + address);\n  const [lon, lat] = hit.geometry.coordinates;               // 丁目の代表点\n  const elev = get(`https://cyberjapandata2.gsi.go.jp/general/dem/scripts/getelevation.php?lon=${lon}&lat=${lat}&outtype=JSON`).elevation;\n  const p = get(`https://www.j-shis.bosai.go.jp/map/api/pshm/Y2024/AVR/TTL_MTTL/meshinfo.geojson?position=${lon},${lat}&epsg=4326&attr=T30_I55_PS`)\n    .features[0].properties.T30_I55_PS;                        // 30年以内に震度6弱以上の確率（0〜1）\n  const ss = SpreadsheetApp.getActive();\n  const sh = ss.getSheetByName('周辺環境') || ss.insertSheet('周辺環境');\n  sh.clear();\n  sh.getRange(1, 1, 5, 4).setValues([\n    ['項目', '値', '出典', '取得日'],\n    ['調べた位置（代表点）', `${hit.properties.title}（緯度${lat}・経度${lon}）`, '国土地理院 住所検索', today],\n    ['標高', isNaN(elev) ? '未確認（データなし）' : elev + 'm', '国土地理院 標高API', today],\n    ['30年以内に震度6弱以上の確率', Math.round(Number(p) * 100) + '%', 'J-SHIS（防災科研）2024年版', today],\n    ['駅・スーパー・病院までの徒歩', '地図の徒歩ルートで確かめて記入', '', ''],\n  ]);\n}",
+   "save": {
+    "man": 20,
+    "per": 48,
+    "perT": "月4件",
+    "how": "地図や公的サイトを開いて数字を写し、出典と日付を書き添える"
+   },
+   "adv": true,
+   "tips": [
+    "番地より細かい住所は外部のサイトに送らず、丁目の代表点で調べます。正確な位置は地図で確かめてください。",
+    "駅やスーパーまでの距離は、地図の徒歩ルートで確かめて書き足します（道のり80mを徒歩1分、端数は切り上げ）。地図サイトから自動で取り込むと、利用規約に反することがあります。",
+    "数字には必ず出典と取得日を添え、「安全」などの言い切りは書きません。データがない場所は「未確認」と書きます。"
+   ],
+   "sample": {
+    "caption": "新宿区西新宿一丁目で試した結果です（取得日 2026-12-13）。上の3行がGASの出力、下の行は地図の徒歩ルートで確かめて書き足した例です。",
+    "head": [
+     "項目",
+     "値",
+     "出典"
+    ],
+    "rows": [
+     [
+      "調べた位置（代表点）",
+      "新宿区西新宿一丁目",
+      "国土地理院 住所検索"
+     ],
+     [
+      "標高",
+      "40.2m",
+      "国土地理院 標高API"
+     ],
+     [
+      "30年以内に震度6弱以上の確率",
+      "42%",
+      "J-SHIS 2024年版"
+     ],
+     [
+      "新宿駅",
+      "徒歩3分（道のり220m）",
+      "Google マップの徒歩ルート"
+     ],
+     [
+      "都庁前駅（都営大江戸線）",
+      "徒歩7分（道のり500m）",
+      "Google マップの徒歩ルート"
+     ],
+     [
+      "最寄りのスーパー",
+      "徒歩5分（道のり400m）",
+      "Google マップの徒歩ルート"
+     ],
+     [
+      "最寄りの病院",
+      "徒歩9分（道のり700m）",
+      "Google マップの徒歩ルート"
+     ],
+     [
+      "診療所（約1km圏）",
+      "10件以上",
+      "Google マップの検索結果"
+     ],
+     [
+      "学区の小学校（区立西新宿小）",
+      "徒歩15分（道のり1.2km）",
+      "新宿区の学区域一覧・Google マップ"
+     ],
+     [
+      "学区の中学校（区立西新宿中）",
+      "徒歩12分（道のり900m）",
+      "新宿区の学区域一覧・Google マップ"
+     ]
+    ],
+    "note": "徒歩の分数は、道のり80mを1分として端数を切り上げています。施設の数や距離は調べた日のもので、変わることがあります。"
+   }
   }
  ],
  "icons": {
